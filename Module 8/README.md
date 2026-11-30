@@ -155,6 +155,191 @@ All runs: `Tset(t) = 40 + 16 sin(2πt/τ)` °C, feedforward on, room entry 23.8 
 
 Conventions: PWM > 0 with direction HEAT drives pin 9 (heating); direction COOL drives pin 10 (cooling); the GUI shows applied PWM from the Arduino record and the sign from `heat_cool` (1 = heat). Confirm with TEC power off and a small command before energizing.
 
+## 4. Ångström analysis and A5 figure groups
+
+The A5 draft is [A5_draft.md](A5_draft.md), and the S18 evidence table is [S18_evidence_table.md](S18_evidence_table.md). Stage 2 and Stage 3 extras:
+- `Python/summarize_raw_pwm_mod8.py` → `data/raw_pwm_mod8.csv`
+- `Python/simulate_focused_pi_mod8.py` → `data/A5_1b_focused_pi_sim_100s.png`
+
+Regenerate everything from the repo root, in this order (the later scripts read the earlier CSVs):
+
+```bash
+PY=~/.venvs/phy39a_repo/bin/python
+$PY "Module 8/Python/fit_lengths_mod8.py"            # time fits, spatial fits, q, q', kappa, nu, mean profile
+$PY "Module 8/Python/plot_boundary_control_mod8.py"  # group 1
+$PY "Module 8/Python/plot_theory_traces_mod8.py"     # theory-only traces (300 s)
+$PY "Module 8/Python/plot_theory_traces_mod8.py" --overlay   # theory vs measured (300 s)
+$PY "Module 8/Python/simulate_tec_rod_mod8.py"       # group 4: numerical TEC-rod model
+```
+
+**Analysis inputs.**
+- **Periods:** 100 s and 200 s come from `20261123_104339` (Tb = 16 °C). 300, 400 and 500 s come from `20261129_185238` (Tb = 10 °C). Both are PI runs with Kp = 5 and Ki = 0.03.
+- **Positions:** T1 = 0, then 25, 50, 75, 100 mm, each ±3 mm (assumed). L = 0.283 ± 0.003 m.
+- **Room temperature T∞:** the mean of all six channels on the pre-heating plateau, ±0.5 °C: 23.79 °C on 11/23 and 21.12 °C on 11/29.
+- **Retained cycles:** the longest run of consecutive cycles whose cycle-to-cycle change is below 5% in amplitude, 2° in phase and 0.2 °C in mean, on every rod sensor. This gives 100 s cycles 6–7, 200 s cycles 2–5, 300 s cycles 7–9, 400 s cycles 3–6, and 500 s cycles 5–7.
+- **Departure:** 100 s has only two settled cycles. No other period has five.
+
+| Group | Figures | Data and per-sensor diagnostics |
+|---|---|---|
+| 1. Boundary control (A5 Q1) | [A5_1_boundary_control.png](data/A5_1_boundary_control.png); raw-PWM S18.3 traces: [100 s](data/S18_zero_100_20261119.png), [200 s](data/S18_zero_200_20261119.png), [300 s](data/S18_zero_300_20261119.png) | [boundary_control_mod8.csv](data/boundary_control_mod8.csv); table in section 3 |
+| 2. Characteristic lengths (A5 Q2) | [lengths_model_mod8.png](data/lengths_model_mod8.png) (shared κ, ν curves and fitted points); [lengths_mod8.png](data/lengths_mod8.png) (fitted points and Module 7 band) | [kappa_nu_mod8.csv](data/kappa_nu_mod8.csv), [lengths_mod8.csv](data/lengths_mod8.csv) |
+| 3. Spatial fits (A5 Q3) | [lengths_spatial_fits_mod8.png](data/lengths_spatial_fits_mod8.png) (ln B, unwrapped phase, mean profile, normalized residuals, all five periods) | [lengths_sensor_fits_mod8.csv](data/lengths_sensor_fits_mod8.csv) (a_i, B_i, φ_i, time-fit residual RMS, spatial residuals) |
+| 4. Integrated comparison (A5 Q4) | [theory_vs_measured_300s_mod8.png](data/theory_vs_measured_300s_mod8.png), [A5_4_integrated_comparison_300s.png](data/A5_4_integrated_comparison_300s.png); theory only: [theory_traces_300s_mod8.png](data/theory_traces_300s_mod8.png) | [integrated_comparison_300s_mod8.csv](data/integrated_comparison_300s_mod8.csv) |
+
+### Where the analysis shows each required item
+
+The primary method has two stages. First, each sensor trace is fitted for a_i, B_i and φ_i. Then those values are fitted against position. [fit_lengths_mod8.py](Python/fit_lengths_mod8.py) runs both stages and the optional global fit, and prints every number below.
+
+| Required item | Shown in |
+|---|---|
+| Imported raw data and selected fitting interval | [lengths_raw_intervals_mod8.png](data/lengths_raw_intervals_mod8.png): full sinusoid segment for each period; retained cycles in blue, excluded cycles in grey, ✓/✗ cycle test |
+| TEC tracking and measured rod-base waveform | [A5_1_boundary_control.png](data/A5_1_boundary_control.png): Tset, TEC and T1; [boundary_control_mod8.csv](data/boundary_control_mod8.csv) |
+| Sinusoid fit for every retained sensor | `data/lengths_timefits_{100,200,300,400,500}s_mod8.png`: data, fit and time residuals for T1–T5; a_i, B_i, φ_i in the legend |
+| a_i against position and finite-rod fit giving mL and m | [lengths_spatial_fits_mod8.png](data/lengths_spatial_fits_mod8.png), right column (legend gives mL and m ± σ) |
+| Amplitude and unwrapped phase against position | Same figure, left and centre columns |
+| q and q′ with units and uncertainty | Same figure legends; [lengths_mod8.csv](data/lengths_mod8.csv) |
+| κ and ν | [kappa_nu_mod8.csv](data/kappa_nu_mod8.csv); group 2 below |
+| Characteristic-length plot from measured parameters, fitted lengths, temperature histories | [lengths_model_mod8.png](data/lengths_model_mod8.png); [theory_traces_300s_mod8.png](data/theory_traces_300s_mod8.png) and [theory_vs_measured_300s_mod8.png](data/theory_vs_measured_300s_mod8.png) |
+| Residuals and exclusions | Time residuals in the time-fit figures; normalized spatial residuals in the spatial-fit figure; exclusions listed below |
+| Finite-length and transverse-Biot checks | [lengths_validity_mod8.png](data/lengths_validity_mod8.png), [validity_checks_mod8.csv](data/validity_checks_mod8.csv) |
+| Optional global fit | [global_fit_mod8.csv](data/global_fit_mod8.csv) and the table below |
+
+**Exclusions.**
+- **Start-up cycles:** cycles before each retained window are excluded as start-up transients, because their cycle-to-cycle change failed the settling test.
+- **Later cycles:**
+  - 100 s cycles 8–10 fail the mean and phase tests.
+  - 200 s cycles 6–7 fail the mean test because of the end-of-run warm-up.
+  - 400 s cycles 7–10 fail on a uniform ambient warm-up of about 0.6 °C.
+- **500 s mean profile:** excluded from the m comparison. The profile flattened after about 7600 s while the TEC mean and the oscillation stayed unchanged.
+- **Not excluded but flagged:**
+  - 100 s keeps only two cycles, and its T1 time residual (0.15 °C RMS) shows harmonic distortion.
+  - T2's mean sits 0.26–0.49 °C below the cosh fit at every period, most likely a sensor offset. Removing T2 is not justified by any independent check, so it stays in.
+
+**Validity checks.**
+- **Transverse Biot (supports the 1-D model):** Bi⊥ = hR/(2k) = νd²/(16κ) = 2.8 × 10⁻⁴ from the shared κ and ν, and 2.5–5 × 10⁻⁴ at each period, all ≪ 1.
+  - The oscillation's thermal penetration depth √(2κ/ω) is 42–95 mm, against R = 5.5 mm (R/δ = 0.06–0.13).
+  - So each cross section is isothermal, and a surface thermistor reads the cross-section mean.
+- **Finite length, oscillation (supports semi-infinite fits):** the tip reflection |e^(−2k(L−x))| at T5 is 0.0002 at 100 s, rising to 0.015 at 500 s. The finite-tip complex fits change q and q′ by at most 0.35σ.
+  - The limit shows at the longest period: at 500 s the 1.5% correction at T5 is comparable to T5's amplitude uncertainty (about 2%).
+  - Longer periods, or sensors beyond about 0.12 m, would need the finite-tip expression.
+- **Finite length, mean profile (limits semi-infinite):** with mL ≈ 1.6, the insulated tip raises the mean profile at T5 by 4–8% above e^(−mx). That is well above the mean uncertainty, so the mean must use the finite cosh model, as it does here.
+
+**Global fit compared with the two-stage fit.** All five T_i(t) of a period are fitted at once. They share q, q′, B₀ and φ₀; each sensor keeps its own mean and drift, and is weighted by its time-fit residual RMS.
+- **Uncertainty handling:** the residuals are strongly autocorrelated (lag-1 correlation 0.88–0.99). The formal σ (0.01–0.04 m⁻¹) is inflated by √((1+ρ)/(1−ρ)).
+- **Like-for-like comparison:** neither column includes the ±3 mm position systematic, which is shared by both methods and dominates the two-stage total.
+
+| τ (s) | q global | q two-stage (stat) | q′ global | q′ two-stage (stat) | Global χ²/dof |
+|---|---|---|---|---|---|
+| 100 | 23.56 ± 0.15 | 23.97 ± 0.20 | 22.35 ± 0.15 | 22.56 ± 0.37 | 1.42 |
+| 200 | 17.36 ± 0.16 | 17.39 ± 0.16 | 15.94 ± 0.16 | 15.97 ± 0.15 | 1.11 |
+| 300 | 14.37 ± 0.26 | 14.34 ± 0.14 | 12.85 ± 0.27 | 12.85 ± 0.10 | 1.04 |
+| 400 | 12.50 ± 0.11 | 12.50 ± 0.09 | 11.08 ± 0.11 | 11.08 ± 0.05 | 1.07 |
+| 500 | 11.53 ± 0.13 | 11.55 ± 0.18 | 9.69 ± 0.13 | 9.69 ± 0.08 | 1.04 |
+
+- **200–500 s:** the two methods agree to within 0.03 m⁻¹. The global residual RMS per sensor is within 0.005 °C of the two-stage value.
+- **100 s:** the global q is 0.41 m⁻¹ lower, about 1.6σ. Here the global fit weights T1 most heavily, and T1 is distorted at 100 s (residual 0.18 °C against 0.15 °C).
+- **Conclusion:** the two-stage method gives the same parameters with comparable uncertainty, and it keeps the per-sensor behaviour, phase unwrapping and exclusions visible. It stays the primary method.
+
+**What each length means physically (300 s theory traces).**
+- **l_mean = 1/m = 178 mm:** the steady side-loss length, √(κ/ν), the balance of axial conduction against lateral loss. It has no ω, so it doesn't depend on period. Across one l_mean, the insulated tip leaves 0.46 of the excess, not 1/e.
+- **l_amp = 1/q = 69.7 mm:** the oscillation amplitude falls by 1/e over this distance.
+- **l_phase = 1/q′ = 77.8 mm:** the phase lag grows by 1 rad over this distance; Δt = Δφ/ω = 47.7 s at 300 s.
+- **Period dependence:** both oscillation lengths come from κk² = ν + iω, so they grow roughly as √τ. Because ω/ν ≈ 10 at 300 s, the response is nearly pure diffusion, with l_phase slightly longer than l_amp.
+- **Resolvability:** a 1 rad lag occurs at x = 78 mm, where the amplitude is still 1.4 °C. That is far above the 0.05 °C fit residual, so it is resolvable within the sensor span.
+
+### Group 1: boundary control
+
+At 100 s, with matched settings (Ta = 40 °C, Tb = 16 °C, feedforward on), the TEC amplitude ratio and lag were:
+
+| Controller | Amplitude ratio | Lag | RMS error |
+|---|---|---|---|
+| Feedforward only | 0.25 | 79° | 11.2 °C |
+| P (Kp = 3) | 0.55 | 58° | 9.6 °C |
+| Initial PI (Kp = 3, Ki = 0.1) | 0.68 | 69° | 11.1 °C |
+| Selected PI (Kp = 5, Ki = 0.03) | 0.71 | 50° | 8.7 °C |
+
+With the same selected gains and no retuning, tracking improves at longer periods:
+
+| Period | Amplitude ratio | Lag | RMS error |
+|---|---|---|---|
+| 200 s | 0.90 | 31.5° | 5.9 °C |
+| 300 s (cycles 4–6) | 0.975 | 22.8° | 4.4 °C |
+| 300 s production (Tb = 10 °C) | 0.99 | 22° | 2.7 °C |
+| 400 s production | 1.03 | 17° | 2.2 °C |
+| 500 s production | 1.05 | 14° | 1.7 °C |
+
+No interval saturated the PWM. The TEC delay stays about 14–19 s, so the lag in degrees falls as the period grows. The rod analysis uses measured T1 as its boundary, so these tracking errors set how large the rod drive is, but they don't bias q, q′ or m.
+
+### Group 2: characteristic lengths
+
+κ = ω/(2qq′) and ν = κ(q² − q′²) agree across all five periods: χ² = 8.0 for 8 dof (p = 0.43), using statistical covariances.
+- **Most departing period:** 400 s, against the other four: χ² = 4.0 for 2 dof (p = 0.13). That is not beyond the uncertainty.
+- **Shared pair:** κ = 56.6 ± 3.2 mm²/s and ν = 2.08 ± 0.22 ks⁻¹, the covariance-weighted mean. The ± includes the ±3 mm position error, which is common to every period and dominates σ_κ.
+- **Curves:** the model 1/q and 1/q′ curves pass through all ten fitted points. Those points also produced κ and ν, so this checks only that one pair describes all five periods.
+- **Independent check:** the model gives 1/m = √(κ/ν) = 0.165 ± 0.009 m. The mean-profile fits give m = 5.55 ± 0.14 m⁻¹ for 100–400 s, and Module 7 gives 5.35 ± 0.23 m⁻¹. Both are 1.5–1.8σ below the model's 6.07 ± 0.32 m⁻¹, so the mean profile implies slightly less side loss than the oscillation does.
+- **500 s mean profile (excluded):** after about 7600 s the mean profile flattened with no change in TEC mean or in the oscillation. Its m = 4.36 ± 0.18 m⁻¹ is excluded from this comparison.
+
+### Group 3: spatial fits
+
+| τ (s) | q (m⁻¹) | q′ (m⁻¹) | κ (mm²/s) | ν (ks⁻¹) | μ = mL | m = μ/L (m⁻¹) |
+|---|---|---|---|---|---|---|
+| 100 | 23.97 ± 0.55 | 22.56 ± 0.50 | 58.1 ± 1.1 | 3.8 ± 1.2 | 1.69 ± 0.12 | 5.98 ± 0.42 |
+| 200 | 17.39 ± 0.38 | 15.97 ± 0.35 | 56.6 ± 0.7 | 2.7 ± 0.4 | 1.47 ± 0.09 | 5.19 ± 0.31 |
+| 300 | 14.34 ± 0.33 | 12.85 ± 0.30 | 56.8 ± 0.7 | 2.3 ± 0.3 | 1.59 ± 0.06 | 5.63 ± 0.23 |
+| 400 | 12.50 ± 0.29 | 11.08 ± 0.25 | 56.7 ± 0.5 | 1.9 ± 0.1 | 1.57 ± 0.06 | 5.55 ± 0.23 |
+| 500 | 11.55 ± 0.32 | 9.69 ± 0.21 | 56.1 ± 1.0 | 2.2 ± 0.2 | 1.23 ± 0.05 | 4.36 ± 0.18 (drifted) |
+
+- **Uncertainties:** κ and ν are statistical; the position systematic is in [lengths_mod8.csv](data/lengths_mod8.csv).
+- **Finite-tip check:** the insulated-tip complex fit gives the same q and q′ within 1σ, and the tip reflection is at most 1.5% at T5. So the semi-infinite amplitude and phase fits are used.
+- **Systematic residual:** T2's mean sits 0.26–0.49 °C below the cosh fit at every period.
+
+### Group 4: integrated comparison (300 s, `20261129_185238`, 3757.9–4657.9 s)
+
+**Theory against experiment.** The analytical traces are:
+
+T = T∞ + (a₀ − T∞) cosh[(L − x)/l_mean]/cosh(L/l_mean) + B₀ e^(−x/l_amp) cos(ωt − x/l_phase + φ₀)
+
+- **Lengths:** l_mean = 178 mm, l_amp = 69.7 mm, l_phase = 77.8 mm.
+- **Boundary values:** a₀, B₀ and φ₀ are from the T1 fit, which also aligns the traces in time.
+- **Independence:** the lengths are fitted to this same interval, so this is a consistency check, not an independent test.
+- **Agreement:** peak timing. The measured delays behind T1 are 15.5, 30.4, 46.3 and 61.2 s, against predicted 15.3, 30.7, 46.0 and 61.3 s (Δφ = x/l_phase, Δt = Δφ/ω). Amplitudes agree within 1.1%.
+- **Discrepancy:** T2's mean is 0.33 °C below the prediction (33.15 against 33.47 °C), and its residual RMS is 0.33 °C against 0.08–0.12 °C at T3–T5.
+  - This exceeds T2's effective mean uncertainty of 0.21 °C and is 3.5× the 0.09 °C rod-to-rod offset spread.
+  - It has the same sign at every period, so it is most likely a T2 offset or a position error, not rod physics.
+
+**Numerical model** ([simulate_tec_rod_mod8.py](Python/simulate_tec_rod_mod8.py)). No matching Stage 3 TEC–rod simulation existed, so this is a new one at the same settings as the run.
+- **Settings:** Tset = 40 + 10 sin(2π(t − 1657.9 s)/300 s) °C, PI with Kp = 5 and Ki = 0.03, feedforward from the measured curve with the logged room entry of 21.3 °C, cooling ratio 3.76, PWM 0–255 sampled every 0.7 s.
+- **TEC block:** one lump with C = 55.2 J/K and H = 0.690 W/K from the Module 6 inversion, driven by the measured susceptibilities χ_h = 0.516 and χ_c = 0.137 °C/PWM.
+- **Rod:** a 1 mm Crank–Nicolson finite-volume rod with an insulated tip, d = 11 mm, and assumed ρc = 2.43 MJ/(m³ K).
+- **Correspondence to the apparatus:**
+
+| Model | Apparatus |
+|---|---|
+| TEC node | `tec_C` (A0), the feedback sensor |
+| Rod node x = 0 | T1, the first hole |
+| Nodes at 25, 50, 75, 100 mm | T2–T5 |
+| x = L = 0.283 m, insulated | Rod tip |
+| Conductance G | Contact plus the unmeasured rod stub from the TEC face to the T1 hole |
+
+- **What is fitted, and to what:** κ = 56.6 mm²/s and ν = 2.05 ks⁻¹ come from the 100, 200, 400 and 500 s spatial fits, with 300 s excluded. G = 0.20 W/K is the only fitted parameter, fitted to the measured T1 trace on the **400 s** interval. So this comparison tests a different interval and period. The simulation is phased to the requested setpoint, so boundary-lag differences stay visible.
+
+| Channel | Amplitude, measured / simulated (°C) | Lag behind Tset, measured / simulated | Mean, measured / simulated (°C) |
+|---|---|---|---|
+| TEC | 9.92 / 9.56 | 22.4° / 26.5° | 40.00 / 40.00 |
+| T1 | 4.38 / 4.58 | 52.0° / 50.0° | 35.16 / 34.99 |
+| T3 | 2.12 / 2.24 | 88.4° / 87.0° | 31.98 / 31.65 |
+| T5 | 1.05 / 1.10 | 125.4° / 123.9° | 29.86 / 29.28 |
+
+- **Boundary first:** the simulated rod base is 4.6% too large in amplitude, leads by 2°, and is 0.17 °C low in mean (RMS 0.26 °C).
+  - These are boundary-model errors: the TEC lump and G. The simulated TEC lags 4° more than measured, and the simulation needs a mean PWM of 39 against 35 measured.
+  - Raising G by 20% raises T1's amplitude by 10%, so G mostly sets the base amplitude.
+- **Feature reproduced:** the oscillation's travel along the rod. Relative to each source's own T1, the amplitude ratios at T2–T5 match to within 0.01 (T5: 0.240 for both). The lags behind T1 match to within 0.6° (T5: 73.5° measured, 73.9° simulated).
+  - The absolute T5 errors (+4.8% amplitude, −1.5° phase) equal the T1 boundary errors carried downstream, not rod-model errors.
+- **Discrepancy:** the mean excess decays faster in the model than measured. The T5 mean-excess ratio is 0.589 simulated against 0.622 measured.
+  - The sim − measured mean residual grows along the rod: −0.17 °C at T1, −0.33 °C at T3, −0.58 °C at T5. After removing the T1 offset, that leaves −0.41 °C at T5.
+  - The growth with distance makes this a rod-model error in the steady heat loss, m = √(ν/κ).
+  - It is about 1σ of the model's own inputs: ν ± 1σ moves the T5 mean by 0.42 °C, and T∞ ± 0.5 °C moves it by 0.29 °C. It matches the 1.5σ m tension in group 2, but on its own it doesn't show the model is wrong.
+
 ## Run procedure (hardware steps still to do)
 
 For the A5-prioritized status of completed runs and remaining requirements,
