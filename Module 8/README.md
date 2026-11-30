@@ -157,6 +157,9 @@ Conventions: PWM > 0 with direction HEAT drives pin 9 (heating); direction COOL 
 
 ## Run procedure (hardware steps still to do)
 
+For the A5-prioritized status of completed runs and remaining requirements,
+see [S18_run_plan.md](S18_run_plan.md).
+
 1. Start the GUI, confirm six temperatures, mode, setpoint and applied PWM update and a new `raw_mod8_*` / `pi_log_mod8_*` pair appears. Enter the measured room temperature.
 2. Select Ta and Tb with a target well below the TEC cutoff to leave room for overshoot, and choose τ ≥ 100 s. Run **Open loop**, **P-only**, and **PI** with the same drive settings (same Ta, Tb, period, feedback sensor and feedforward setting), for at least 8 cycles each unless a stop condition is reached. Inspect measured TEC and T1, not just the command; a lower commanded peak does not guarantee the TEC stays below the cutoff.
 3. For each run, from the repo root: `~/.venvs/phy39a_repo/bin/python "Module 8/Python/analyze_angstrom_mod8.py" <stamp> --t0 <s> --t1 <s> --period <s> --label OPEN|P|PI --positions 0 0.025 0.05 0.075 0.1`, then run the script with `--compare`. The explicit positions are essential: the script's defaults still use the old T4 and T5 positions.
